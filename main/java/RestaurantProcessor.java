@@ -33,6 +33,17 @@ public class RestaurantProcessor {
     }
 
 
+    public Optional<RestaurantSummary> getRestaurantInfo(String name) {
+        requireNonBlank(name, "Restaurant name");
+        for (Rating r : ratings) {
+            if (sameText(r.restaurant, name)) {
+                return Optional.of(buildSummary(r));
+            }
+        }
+        return Optional.empty();
+    }
+
+
     public List<RestaurantSummary> getRestaurantsInNeighborhood(String neighborhood) {
         requireNonBlank(neighborhood, "Neighborhood");
 
