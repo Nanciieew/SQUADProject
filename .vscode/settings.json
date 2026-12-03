@@ -1,0 +1,9 @@
+{
+    "java.project.referencedLibraries": [
+        "lib/**/*.jar",
+        "/Users/xzhong/Downloads/junit-jupiter-api-5.13.4.jar",
+        "/Users/xzhong/Downloads/junit-platform-commons-1.13.4.jar",
+        "/Users/xzhong/Downloads/junit-platform-console-standalone-1.13.4.jar"
+    ],
+    "java.debug.settings.onBuildFailureProceed": true
+}
