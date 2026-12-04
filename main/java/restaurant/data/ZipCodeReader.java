@@ -1,3 +1,7 @@
+package restaurant.data;
+
+import restaurant.common.ZipCode;
+
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
@@ -16,7 +20,8 @@ public class ZipCodeReader {
             throw new IllegalArgumentException("File name is not valid.");
 
         List<ZipCode> zipCodes = new ArrayList<>();
-        try (Scanner scanner = new Scanner(new File(filename))) {
+        // The CSV files are UTF-8; do not rely on the platform default charset.
+        try (Scanner scanner = new Scanner(new File(filename), "UTF-8")) {
 
             String header = scanner.nextLine();
             String[] tok = header.split(",");
