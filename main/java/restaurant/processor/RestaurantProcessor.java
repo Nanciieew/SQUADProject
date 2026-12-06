@@ -24,7 +24,6 @@ public class RestaurantProcessor {
         Objects.requireNonNull(inspectionReader, "inspectionReader must not be null");
         Objects.requireNonNull(zipCodeReader, "zipCodeReader must not be null");
 
-        // Load each file once; unmodifiable so callers can't change our data.
         this.ratings = Collections.unmodifiableList(ratingReader.readRatings());
         this.inspections = Collections.unmodifiableList(inspectionReader.readInspections());
         this.zipCodes = Collections.unmodifiableList(zipCodeReader.readZipCodes());
@@ -76,13 +75,9 @@ public class RestaurantProcessor {
         return results;
     }
 
-    // ---------------------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------------------
 
-    /** Joins a rating with its inspection (matched by restaurant name). */
     RestaurantSummary buildSummary(Rating r) {
-        Optional<Inspection> inspection = Optional.empty();//findInspection(r.restaurant);
+        Optional<Inspection> inspection = Optional.empty();
         for (Inspection in : inspections) {
             if (sameText(in.restaurant, r.restaurant)) {
                 inspection = Optional.of(in);
@@ -90,7 +85,6 @@ public class RestaurantProcessor {
             }
         }
 
-        // A restaurant in ratings.csv might still be missing from inspections.csv.
         String street = inspection.map(i -> i.street).orElse("N/A");
         String grade = inspection.map(i -> i.grade).orElse("N/A");
         String score = inspection.map(i -> i.score).orElse("N/A");
