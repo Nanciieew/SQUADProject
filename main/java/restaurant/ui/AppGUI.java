@@ -10,6 +10,7 @@ import restaurant.data.ZipCodeReader;
 import restaurant.processor.RestaurantProcessor;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -34,6 +35,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -48,6 +50,9 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.RenderingHints;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -130,7 +135,74 @@ public class AppGUI extends JFrame {
 
         header.add(title);
         header.add(subtitle);
+        header.add(Box.createVerticalStrut(12));
+        header.add(createFloralBand());
         return header;
+    }
+
+    private JPanel createFloralBand() {
+        JPanel band = new JPanel() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(java.awt.Graphics graphics) {
+                super.paintComponent(graphics);
+                java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(new Color(155, 26, 49));
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setStroke(new BasicStroke(1.2f));
+
+                for (int x = -28; x < getWidth() + 78; x += 78) {
+                    g.setColor(new Color(105, 151, 76));
+                    Path2D.Double vine = new Path2D.Double();
+                    vine.moveTo(x, 22);
+                    vine.curveTo(x + 22, 8, x + 45, 31, x + 78, 16);
+                    g.draw(vine);
+
+                    drawLeaf(g, x + 12, 14, -0.65);
+                    drawLeaf(g, x + 24, 26, 0.7);
+                    drawLeaf(g, x + 57, 12, -0.7);
+                    drawLeaf(g, x + 67, 26, 0.7);
+                    drawFlower(g, x + 42, 19, 8);
+                    drawFlower(g, x + 2, 31, 4);
+                }
+                g.dispose();
+            }
+        };
+        band.setOpaque(true);
+        band.setPreferredSize(new Dimension(700, 38));
+        band.setMinimumSize(new Dimension(80, 38));
+        band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        band.setBorder(BorderFactory.createLineBorder(new Color(207, 113, 127)));
+        return band;
+    }
+
+    private void drawLeaf(java.awt.Graphics2D g, int x, int y, double angle) {
+        AffineTransform original = g.getTransform();
+        g.rotate(angle, x, y);
+        g.setColor(new Color(47, 112, 59));
+        g.fillOval(x - 3, y - 7, 6, 13);
+        g.setColor(new Color(154, 187, 102));
+        g.drawLine(x, y - 5, x, y + 4);
+        g.setTransform(original);
+    }
+
+    private void drawFlower(java.awt.Graphics2D g, int x, int y, int radius) {
+        Color[] petals = {
+                new Color(245, 105, 147), new Color(222, 67, 111), new Color(255, 154, 177)
+        };
+        for (int petal = 0; petal < 8; petal++) {
+            double angle = petal * Math.PI / 4.0;
+            int petalX = x + (int) Math.round(Math.cos(angle) * radius / 2.0);
+            int petalY = y + (int) Math.round(Math.sin(angle) * radius / 2.0);
+            g.setColor(petals[petal % petals.length]);
+            g.fillOval(petalX - radius / 2, petalY - radius / 2, radius, radius);
+            g.setColor(new Color(255, 196, 206));
+            g.drawOval(petalX - radius / 2, petalY - radius / 2, radius, radius);
+        }
+        g.setColor(new Color(255, 220, 150));
+        g.fillOval(x - 2, y - 2, 4, 4);
     }
 
     private JTabbedPane buildPages() {
@@ -517,6 +589,9 @@ public class AppGUI extends JFrame {
         table.setFillsViewportHeight(true);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setReorderingAllowed(false);
+        table.getTableHeader().setBackground(new Color(249, 231, 235));
+        table.getTableHeader().setForeground(new Color(119, 37, 56));
+        table.getTableHeader().setOpaque(true);
         setTableData(table, new String[]{"Results"}, Collections.singletonList(
                 new Object[]{"Enter search values to see results."}));
         return table;
