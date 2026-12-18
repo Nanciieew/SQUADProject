@@ -21,8 +21,11 @@ import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JToolTip;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -31,13 +34,18 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseEvent;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -314,6 +322,12 @@ public class AppGUI extends JFrame {
         JScrollPane scrollPane = new JScrollPane(output,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setBorder(BorderFactory.createLineBorder(new Color(222, 228, 233)));
+        scrollPane.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                resizeColumnsToViewport(output);
+            }
+        });
         results.add(scrollPane, BorderLayout.CENTER);
         content.add(results, BorderLayout.CENTER);
         page.add(content, BorderLayout.CENTER);
@@ -451,7 +465,36 @@ public class AppGUI extends JFrame {
     }
 
     private JTable createOutputTable() {
-        JTable table = new JTable();
+        JTable table = new JTable() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public String getToolTipText(MouseEvent event) {
+                Point point = event.getPoint();
+                int row = rowAtPoint(point);
+                int column = columnAtPoint(point);
+                if (row < 0 || column < 0) {
+                    return null;
+                }
+                Object value = getValueAt(convertRowIndexToModel(row), convertColumnIndexToModel(column));
+                return value == null ? null : "<html><div style='width:420px'>"
+                        + escapeHtml(value.toString()) + "</div></html>";
+            }
+
+            @Override
+            public JToolTip createToolTip() {
+                JToolTip tooltip = super.createToolTip();
+                tooltip.setBackground(new Color(238, 238, 238));
+                tooltip.setForeground(INK);
+                tooltip.setOpaque(true);
+                tooltip.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(190, 196, 202)),
+                        BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+                return tooltip;
+            }
+        };
+        table.setToolTipText("");
+        ToolTipManager.sharedInstance().setInitialDelay(1000);
         table.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
         table.setForeground(INK);
         table.setBackground(Color.WHITE);
@@ -534,8 +577,42 @@ public class AppGUI extends JFrame {
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setReorderingAllowed(false);
         for (int column = 0; column < columns.length; column++) {
-            table.getColumnModel().getColumn(column).setPreferredWidth(columnWidth(columns[column]));
+            int width = columnWidth(columns[column]);
+            table.getColumnModel().getColumn(column).setPreferredWidth(width);
+            table.getColumnModel().getColumn(column).setWidth(width);
         }
+        SwingUtilities.invokeLater(() -> resizeColumnsToViewport(table));
+    }
+
+    private void resizeColumnsToViewport(JTable table) {
+        Container parent = table.getParent();
+        if (!(parent instanceof JViewport)) {
+            return;
+        }
+        int availableWidth = ((JViewport) parent).getExtentSize().width;
+        if (availableWidth <= 0 || table.getColumnCount() == 0) {
+            return;
+        }
+
+        int preferredWidth = 0;
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            preferredWidth += table.getColumnModel().getColumn(column).getPreferredWidth();
+        }
+        int extraWidth = Math.max(0, availableWidth - preferredWidth);
+        int baseExtra = extraWidth / table.getColumnCount();
+        int remainingExtra = extraWidth % table.getColumnCount();
+        int totalWidth = 0;
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            int width = table.getColumnModel().getColumn(column).getPreferredWidth();
+            if (extraWidth > 0) {
+                width += baseExtra + (column < remainingExtra ? 1 : 0);
+            }
+            table.getColumnModel().getColumn(column).setWidth(width);
+            totalWidth += width;
+        }
+        Dimension preferredSize = table.getPreferredSize();
+        table.setPreferredSize(new Dimension(totalWidth, preferredSize.height));
+        table.revalidate();
     }
 
     private int columnWidth(String column) {
@@ -550,6 +627,15 @@ public class AppGUI extends JFrame {
             case "ZIP": return 80;
             default: return 120;
         }
+    }
+
+    private String escapeHtml(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;")
+                .replace("\n", "<br>");
     }
 
     private void installSuggestions(JTextField field, List<String> choices) {
