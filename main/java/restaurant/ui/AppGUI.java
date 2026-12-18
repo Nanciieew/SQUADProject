@@ -320,7 +320,7 @@ public class AppGUI extends JFrame {
         results.add(resultLabel, BorderLayout.NORTH);
 
         JScrollPane scrollPane = new JScrollPane(output,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+                JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setBorder(BorderFactory.createLineBorder(new Color(222, 228, 233)));
         scrollPane.getViewport().addComponentListener(new ComponentAdapter() {
             @Override
