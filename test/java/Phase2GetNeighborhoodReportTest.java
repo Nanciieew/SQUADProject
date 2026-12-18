@@ -1,6 +1,6 @@
 import restaurant.common.Inspection;
+import restaurant.common.NeighborhoodReport;
 import restaurant.common.Rating;
-import restaurant.common.RestaurantSummary;
 import restaurant.common.ZipCode;
 import restaurant.data.InspectionReader;
 import restaurant.data.RatingReader;
@@ -9,62 +9,58 @@ import restaurant.processor.RestaurantProcessor;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class GetRestaurantsByCuisineTest {
+class Phase2GetNeighborhoodReportTest {
 
-    // ------------------------------------------------------------------
-    // 数据辅助方法（仅用于创建模型对象；读取器模拟对象在各测试方法中以匿名类定义）
-    // ------------------------------------------------------------------
+    // 辅助方法：只用来创建测试数据。三个 Reader 的 mock 在每个测试方法里用匿名类定义。
 
+    // 创建一条评分数据：餐厅名、邮政编码、菜系、评分、价格档位
     private static Rating rating(String name, String zip, String cuisine,
                                  String rating, String price) {
         return new Rating(name, zip, cuisine, rating, price);
     }
 
+    // 创建一条检查数据：餐厅名、街道、检查分数、检查等级，其余字段用固定值
     private static Inspection inspection(String name, String street, String score, String grade) {
         return new Inspection(name, "MANHATTAN", street, "10027", "some violation", "Y",
                 score, grade, "2025-01-01");
     }
 
+    // 创建一条邮政编码数据：社区名和邮政编码，行政区固定为 Manhattan
     private static ZipCode zip(String neighborhood, String zip) {
         return new ZipCode("Manhattan", neighborhood, zip);
     }
 
-    /** 按给定列表中的顺序返回餐厅名称。 */
-    private static List<String> names(List<RestaurantSummary> restaurants) {
-        List<String> names = new ArrayList<>();
-        for (RestaurantSummary restaurant : restaurants) {
-            names.add(restaurant.restaurant);
-        }
-        return names;
-    }
-
-    // ------------------------------------------------------------------
     // 查询结果
-    // ------------------------------------------------------------------
 
+    // 报告包含餐厅数、三个平均值和最常见的菜系
+    // CHELSEA PLACE 在另一个社区，不应影响报告。
     @Test
-    void getRestaurantsByCuisine_groupsRestaurantsByNeighborhood() {
+    void getNeighborhoodReport_returnsCountAveragesAndMostCommonCuisine() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
                 return Arrays.asList(
-                        rating("HARLEM PIZZA", "10027", "Pizza", "4.5", "2"),
-                        rating("CHELSEA PIZZA", "10001", "Pizza", "4.0", "1"),
-                        rating("HARLEM THAI", "10027", "Thai", "4.2", "2"));
+                        rating("A", "10027", "Pizza", "4.0", "1"),
+                        rating("B", "10027", "Pizza", "3.0", "2"),
+                        rating("C", "10027", "Thai", "5.0", "3"),
+                        rating("CHELSEA PLACE", "10001", "Thai", "1.0", "4"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
             @Override
             public List<Inspection> readInspections() {
-                return Collections.singletonList(inspection("HARLEM PIZZA", "BROADWAY", "9", "A"));
+                return Arrays.asList(
+                        inspection("A", "BROADWAY", "10", "A"),
+                        inspection("B", "BROADWAY", "20", "B"),
+                        inspection("C", "BROADWAY", "30", "A"),
+                        inspection("CHELSEA PLACE", "7TH AVE", "99", "C"));
             }
         };
         ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
@@ -77,57 +73,29 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
+        Optional<NeighborhoodReport> result = p.getNeighborhoodReport("Harlem");
 
-        assertEquals(2, results.size());
-        assertEquals(Arrays.asList("CHELSEA PIZZA"), names(results.get("Chelsea")));
-        assertEquals(Arrays.asList("HARLEM PIZZA"), names(results.get("Harlem")));
-        assertEquals("BROADWAY", results.get("Harlem").get(0).street);       // 来自检查数据
-        assertEquals("A", results.get("Harlem").get(0).inspectionGrade);
+        assertTrue(result.isPresent());
+        NeighborhoodReport report = result.get();
+        assertEquals(3, report.restaurantCount);
+        assertEquals(4.0, report.averageRating, 0.0001);            // (4.0 + 3.0 + 5.0) / 3
+        assertEquals(20.0, report.averageInspectionScore, 0.0001);  // (10 + 20 + 30) / 3
+        assertEquals(2.0, report.averagePriceLevel, 0.0001);        // (1 + 2 + 3) / 3
+        assertEquals(Arrays.asList("Pizza"), report.mostCommonCuisines);
     }
 
+    // 最常见的菜系并列时，全部返回，并按字母顺序排列
     @Test
-    void getRestaurantsByCuisine_neighborhoodsAreInAlphabeticalOrder() {
+    void getNeighborhoodReport_tieForMostCommonCuisine_returnsAllTiedCuisinesInAlphabeticalOrder() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
                 return Arrays.asList(
-                        rating("ONE", "10001", "Pizza", "4.0", "2"),
-                        rating("TWO", "10002", "Pizza", "4.0", "2"),
-                        rating("THREE", "10003", "Pizza", "4.0", "2"));
-            }
-        };
-        InspectionReader inspectionReader = new InspectionReader("unused.csv") {
-            @Override
-            public List<Inspection> readInspections() {
-                return Collections.emptyList();
-            }
-        };
-        ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
-            @Override
-            public List<ZipCode> readZipCodes() {
-                return Arrays.asList(
-                        zip("Zoo Park", "10001"),
-                        zip("astoria", "10002"),
-                        zip("Midtown", "10003"));
-            }
-        };
-        RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
-
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
-
-        assertEquals(Arrays.asList("astoria", "Midtown", "Zoo Park"), new ArrayList<>(results.keySet()));
-    }
-
-    @Test
-    void getRestaurantsByCuisine_restaurantsInNeighborhoodAreInAlphabeticalOrder() {
-        RatingReader ratingReader = new RatingReader("unused.csv") {
-            @Override
-            public List<Rating> readRatings() {
-                return Arrays.asList(
-                        rating("ZEBRA PIZZA", "10027", "Pizza", "4.0", "2"),
-                        rating("apple pizza", "10027", "Pizza", "4.0", "2"),
-                        rating("MANGO PIZZA", "10027", "Pizza", "4.0", "2"));
+                        rating("A", "10027", "Thai", "4.0", "2"),
+                        rating("B", "10027", "Pizza", "4.0", "2"),
+                        rating("C", "10027", "Thai", "4.0", "2"),
+                        rating("D", "10027", "Pizza", "4.0", "2"),
+                        rating("E", "10027", "American", "4.0", "2"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
@@ -144,17 +112,21 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
 
-        assertEquals(Arrays.asList("apple pizza", "MANGO PIZZA", "ZEBRA PIZZA"), names(results.get("Harlem")));
+        assertEquals(Arrays.asList("Pizza", "Thai"), report.mostCommonCuisines);
     }
 
+    // 只是大小写不同的菜系名按同一个菜系统计
     @Test
-    void getRestaurantsByCuisine_ignoresCaseAndWhitespace() {
+    void getNeighborhoodReport_sameCuisineInDifferentCase_isCountedAsOneCuisine() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
-                return Collections.singletonList(rating("HARLEM PIZZA", "10027", "Pizza", "4.5", "2"));
+                return Arrays.asList(
+                        rating("A", "10027", "pizza", "4.0", "2"),
+                        rating("B", "10027", "PIZZA", "4.0", "2"),
+                        rating("C", "10027", "Thai", "4.0", "2"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
@@ -171,51 +143,87 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("  pIZZA ");
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
 
-        assertEquals(Arrays.asList("HARLEM PIZZA"), names(results.get("Harlem")));
+        assertEquals(1, report.mostCommonCuisines.size());
+        assertTrue(report.mostCommonCuisines.get(0).equalsIgnoreCase("pizza"));
     }
 
+    // 不是数字的值不计入平均值
+    // B 的评分和价格档位不是数字，也没有检查记录，所以检查分数是 "N/A"。
+    // B 仍然计入餐厅数。
     @Test
-    void getRestaurantsByCuisine_sameNeighborhoodInDifferentCase_isOneGroup() {
+    void getNeighborhoodReport_valuesThatAreNotNumbers_areLeftOutOfAverages() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
                 return Arrays.asList(
-                        rating("FIRST PIZZA", "10027", "Pizza", "4.0", "2"),
-                        rating("SECOND PIZZA", "10030", "Pizza", "4.0", "2"));
+                        rating("A", "10027", "Pizza", "4.0", "2"),
+                        rating("B", "10027", "Juice", "Smoothies", "Fruit Salads"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
             @Override
             public List<Inspection> readInspections() {
-                return Collections.emptyList();
+                return Collections.singletonList(inspection("A", "BROADWAY", "10", "A"));
             }
         };
         ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
             @Override
             public List<ZipCode> readZipCodes() {
-                return Arrays.asList(
-                        zip("Harlem", "10027"),
-                        zip("HARLEM", "10030"));
+                return Collections.singletonList(zip("Harlem", "10027"));
             }
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
 
-        assertEquals(1, results.size());
-        assertEquals(Arrays.asList("FIRST PIZZA", "SECOND PIZZA"), names(results.get("Harlem")));
+        assertEquals(2, report.restaurantCount);
+        assertEquals(4.0, report.averageRating, 0.0001);
+        assertEquals(10.0, report.averageInspectionScore, 0.0001);
+        assertEquals(2.0, report.averagePriceLevel, 0.0001);
     }
 
+    // 为 null 的值不计入平均值
     @Test
-    void getRestaurantsByCuisine_zipCodeNotInAnyNeighborhood_isListedUnderUnknownNeighborhood() {
+    void getNeighborhoodReport_nullValues_areLeftOutOfAverages() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
                 return Arrays.asList(
-                        rating("HARLEM PIZZA", "10027", "Pizza", "4.5", "2"),
-                        rating("AIRPORT PIZZA", "11430", "Pizza", "4.0", "2"));
+                        rating("A", "10027", "Pizza", "4.0", "2"),
+                        rating("B", "10027", "Pizza", null, null));
+            }
+        };
+        InspectionReader inspectionReader = new InspectionReader("unused.csv") {
+            @Override
+            public List<Inspection> readInspections() {
+                return Collections.singletonList(inspection("A", "BROADWAY", "10", "A"));
+            }
+        };
+        ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
+            @Override
+            public List<ZipCode> readZipCodes() {
+                return Collections.singletonList(zip("Harlem", "10027"));
+            }
+        };
+        RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
+
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
+
+        assertEquals(2, report.restaurantCount);
+        assertEquals(4.0, report.averageRating, 0.0001);
+        assertEquals(10.0, report.averageInspectionScore, 0.0001);
+        assertEquals(2.0, report.averagePriceLevel, 0.0001);
+    }
+
+    // 一个有效数字都没有时，平均值为 0
+    @Test
+    void getNeighborhoodReport_noValidNumbers_averagesAreZero() {
+        RatingReader ratingReader = new RatingReader("unused.csv") {
+            @Override
+            public List<Rating> readRatings() {
+                return Collections.singletonList(rating("A", "10027", "Pizza", "unknown", "unknown"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
@@ -232,20 +240,24 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
 
-        assertEquals(Arrays.asList("Harlem", RestaurantProcessor.UNKNOWN_NEIGHBORHOOD),
-                new ArrayList<>(results.keySet()));
-        assertEquals(Arrays.asList("AIRPORT PIZZA"),
-                names(results.get(RestaurantProcessor.UNKNOWN_NEIGHBORHOOD)));
+        assertEquals(1, report.restaurantCount);
+        assertEquals(0.0, report.averageRating, 0.0001);
+        assertEquals(0.0, report.averageInspectionScore, 0.0001);
+        assertEquals(0.0, report.averagePriceLevel, 0.0001);
     }
 
+    // 没有菜系的餐厅不计入菜系统计
     @Test
-    void getRestaurantsByCuisine_nullZipCode_isListedUnderUnknownNeighborhood() {
+    void getNeighborhoodReport_restaurantWithoutCuisine_isNotCountedAsCuisine() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
-                return Collections.singletonList(rating("NO ZIP PIZZA", null, "Pizza", "4.0", "2"));
+                return Arrays.asList(
+                        rating("A", "10027", "  ", "4.0", "2"),
+                        rating("B", "10027", null, "4.0", "2"),
+                        rating("C", "10027", "Thai", "4.0", "2"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
@@ -262,55 +274,19 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
+        NeighborhoodReport report = p.getNeighborhoodReport("Harlem").get();
 
-        assertEquals(Arrays.asList("NO ZIP PIZZA"),
-                names(results.get(RestaurantProcessor.UNKNOWN_NEIGHBORHOOD)));
+        assertEquals(3, report.restaurantCount);
+        assertEquals(Arrays.asList("Thai"), report.mostCommonCuisines);
     }
 
-    // 10027 的前两行没有社区名称，因此使用第三行。
-    // 10030 仅有的一行没有社区名称，因此该邮政编码仍归为未知社区。
+    // 社区名不区分大小写，首尾空格也不影响结果
     @Test
-    void getRestaurantsByCuisine_zipCodeRowWithoutNeighborhoodName_isIgnored() {
+    void getNeighborhoodReport_ignoresCaseAndWhitespace() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
-                return Arrays.asList(
-                        rating("HARLEM PIZZA", "10027", "Pizza", "4.5", "2"),
-                        rating("OTHER PIZZA", "10030", "Pizza", "4.0", "2"));
-            }
-        };
-        InspectionReader inspectionReader = new InspectionReader("unused.csv") {
-            @Override
-            public List<Inspection> readInspections() {
-                return Collections.emptyList();
-            }
-        };
-        ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
-            @Override
-            public List<ZipCode> readZipCodes() {
-                return Arrays.asList(
-                        zip(null, "10027"),
-                        zip("  ", "10027"),
-                        zip("Harlem", "10027"),
-                        zip("  ", "10030"));
-            }
-        };
-        RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
-
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Pizza");
-
-        assertEquals(Arrays.asList("HARLEM PIZZA"), names(results.get("Harlem")));
-        assertEquals(Arrays.asList("OTHER PIZZA"),
-                names(results.get(RestaurantProcessor.UNKNOWN_NEIGHBORHOOD)));
-    }
-
-    @Test
-    void getRestaurantsByCuisine_noRestaurantWithCuisine_returnsEmptyMap() {
-        RatingReader ratingReader = new RatingReader("unused.csv") {
-            @Override
-            public List<Rating> readRatings() {
-                return Collections.singletonList(rating("HARLEM PIZZA", "10027", "Pizza", "4.5", "2"));
+                return Collections.singletonList(rating("A", "10027", "Pizza", "4.0", "2"));
             }
         };
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
@@ -327,17 +303,45 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        Map<String, List<RestaurantSummary>> results = p.getRestaurantsByCuisine("Sushi");
+        Optional<NeighborhoodReport> result = p.getNeighborhoodReport("  hARLEM ");
 
-        assertTrue(results.isEmpty());
+        assertTrue(result.isPresent());
+        assertEquals(1, result.get().restaurantCount);
     }
 
-    // ------------------------------------------------------------------
+    // 社区不存在时，返回空的 Optional
+    @Test
+    void getNeighborhoodReport_unknownNeighborhood_returnsEmptyOptional() {
+        RatingReader ratingReader = new RatingReader("unused.csv") {
+            @Override
+            public List<Rating> readRatings() {
+                return Collections.singletonList(rating("A", "10027", "Pizza", "4.0", "2"));
+            }
+        };
+        InspectionReader inspectionReader = new InspectionReader("unused.csv") {
+            @Override
+            public List<Inspection> readInspections() {
+                return Collections.emptyList();
+            }
+        };
+        ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
+            @Override
+            public List<ZipCode> readZipCodes() {
+                return Collections.singletonList(zip("Harlem", "10027"));
+            }
+        };
+        RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
+
+        Optional<NeighborhoodReport> result = p.getNeighborhoodReport("Nowhere");
+
+        assertFalse(result.isPresent());
+    }
+
     // 无效参数
-    // ------------------------------------------------------------------
 
+    // 社区名为 null 时，抛出 IllegalArgumentException
     @Test
-    void getRestaurantsByCuisine_nullCuisine_throwsIllegalArgumentException() {
+    void getNeighborhoodReport_nullNeighborhood_throwsIllegalArgumentException() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
@@ -358,11 +362,12 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        assertThrows(IllegalArgumentException.class, () -> p.getRestaurantsByCuisine(null));
+        assertThrows(IllegalArgumentException.class, () -> p.getNeighborhoodReport(null));
     }
 
+    // 社区名为空白时，抛出 IllegalArgumentException
     @Test
-    void getRestaurantsByCuisine_blankCuisine_throwsIllegalArgumentException() {
+    void getNeighborhoodReport_blankNeighborhood_throwsIllegalArgumentException() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
@@ -383,6 +388,6 @@ class GetRestaurantsByCuisineTest {
         };
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
-        assertThrows(IllegalArgumentException.class, () -> p.getRestaurantsByCuisine("   "));
+        assertThrows(IllegalArgumentException.class, () -> p.getNeighborhoodReport("   "));
     }
 }
