@@ -319,7 +319,7 @@ public class AppGUI extends JFrame {
         JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
-        addField(form, "Maximum price level (1–4)", priceLevel, 1);
+        addField(form, "Maximum price level (1-4)", priceLevel, 1);
         addButton(form, "Filter restaurants", 2, () -> {
             try {
                 int maximumLevel = Integer.parseInt(priceLevel.getText().trim());
@@ -344,7 +344,7 @@ public class AppGUI extends JFrame {
         JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
-        addField(form, "Minimum rating (0–5.0)", minimumRating, 1);
+        addField(form, "Minimum rating (0-5.0)", minimumRating, 1);
         addField(form, "Minimum inspection grade (A, B, or C)", minimumGrade, 2);
         addField(form, "Number of restaurants (N)", maximumCount, 3);
         addButton(form, "Find top restaurants", 4, () -> {
@@ -670,7 +670,18 @@ public class AppGUI extends JFrame {
             table.getColumnModel().getColumn(column).setPreferredWidth(width);
             table.getColumnModel().getColumn(column).setWidth(width);
         }
-        SwingUtilities.invokeLater(() -> resizeColumnsToViewport(table));
+        SwingUtilities.invokeLater(() -> {
+            resizeColumnsToViewport(table);
+            scrollToTop(table);
+        });
+    }
+
+    // Scrolls back to the first row, so a new result is not hidden when the previous one was scrolled down.
+    private void scrollToTop(JTable table) {
+        Container parent = table.getParent();
+        if (parent instanceof JViewport) {
+            ((JViewport) parent).setViewPosition(new Point(0, 0));
+        }
     }
 
     private void resizeColumnsToViewport(JTable table) {
@@ -699,9 +710,9 @@ public class AppGUI extends JFrame {
             table.getColumnModel().getColumn(column).setWidth(width);
             totalWidth += width;
         }
-        Dimension preferredSize = table.getPreferredSize();
-        int rowsHeight = table.getRowCount() * table.getRowHeight();
-        int tableHeight = Math.max(preferredSize.height, rowsHeight);
+        // The height comes from the current rows only. The table's preferred size cannot be used here:
+        // it still holds the height that was set for an earlier, longer result.
+        int tableHeight = table.getRowCount() * table.getRowHeight();
         table.setPreferredSize(new Dimension(totalWidth, tableHeight));
         table.revalidate();
     }
