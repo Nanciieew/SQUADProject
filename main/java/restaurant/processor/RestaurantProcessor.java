@@ -262,17 +262,15 @@ public class RestaurantProcessor {
 
 
     /**
-     * Feature 6: returns every restaurant that serves the cuisine, grouped by neighborhood.
-     * The neighborhoods are in alphabetical order, and so are the restaurants inside each
-     * neighborhood. A restaurant whose ZIP code is not in the ZIP code file is listed under
-     * UNKNOWN_NEIGHBORHOOD. The map is empty if no restaurant serves the cuisine.
-     *
-     * @throws IllegalArgumentException if the cuisine is null or blank
+     * 功能 6：返回所有提供指定菜系的餐厅，并按社区分组。
+     * 社区按字母顺序排列，每个社区内的餐厅也按字母顺序排列。若餐厅的邮政编码不在邮政编码文件中，
+     * 则将其归入 UNKNOWN_NEIGHBORHOOD。如果没有餐厅提供该菜系，则返回空映射。
+     * @throws IllegalArgumentException 如果菜系为 null 或空白
      */
     public Map<String, List<RestaurantSummary>> getRestaurantsByCuisine(String cuisine) {
         requireNonBlank(cuisine, "Cuisine");
 
-        // The TreeMap keeps the neighborhoods in alphabetical order and ignores upper/lower case.
+        // TreeMap 按字母顺序排列社区名称，并忽略大小写差异。
         Map<String, List<RestaurantSummary>> restaurantsByNeighborhood =
                 new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
@@ -323,8 +321,7 @@ public class RestaurantProcessor {
     }
 
     /**
-     * Returns the number written in the text, or an empty Optional if the text is not a number
-     * (for example an inspection score of "N/A").
+     * 返回文本表示的数字；如果文本不是数字（例如检查分数为 "N/A"），则返回空 Optional。
      */
     private static Optional<Double> parseNumber(String text) {
         if (text == null) {
@@ -338,8 +335,8 @@ public class RestaurantProcessor {
     }
 
     /**
-     * Returns the average of the numbers in the list. Text that is not a number is left out.
-     * The average is 0 if the list has no numbers at all.
+     * 返回列表中数字的平均值。非数字文本不参与计算。
+     * 如果列表中没有数字，则平均值为 0。
      */
     private static double average(List<String> values) {
         double total = 0.0;
@@ -358,12 +355,11 @@ public class RestaurantProcessor {
     }
 
     /**
-     * Returns the cuisine that the most restaurants in the list serve. If several cuisines are
-     * tied for the most restaurants, all of them are returned in alphabetical order.
+     * 返回列表中最多餐厅提供的菜系。如果多个菜系并列最多，则按字母顺序返回它们。
      */
     private static List<String> findMostCommonCuisines(List<RestaurantSummary> restaurants) {
-        // Count the restaurants for each cuisine.
-        // The TreeMap keeps the cuisines in alphabetical order and ignores upper/lower case.
+        // 统计每种菜系对应的餐厅数量。
+        // TreeMap 按字母顺序排列菜系名称，并忽略大小写差异。
         Map<String, Integer> countByCuisine = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (RestaurantSummary restaurant : restaurants) {
             boolean hasCuisine = restaurant.cuisine != null && !restaurant.cuisine.isBlank();
@@ -394,7 +390,7 @@ public class RestaurantProcessor {
         return mostCommonCuisines;
     }
 
-    /** Returns 3 for grade A, 2 for B, 1 for C, and 0 for any other grade (for example Z). */
+    /** A 级返回 3，B 级返回 2，C 级返回 1，其他等级（例如 Z）返回 0。 */
     private static int gradeRank(String grade) {
         if (sameText(grade, "A")) {
             return 3;
@@ -409,8 +405,7 @@ public class RestaurantProcessor {
     }
 
     /**
-     * Returns the name of the neighborhood that the ZIP code belongs to,
-     * or UNKNOWN_NEIGHBORHOOD if the ZIP code is not in the ZIP code file.
+     * 返回邮政编码所属社区的名称；如果邮政编码不在邮政编码文件中，则返回 UNKNOWN_NEIGHBORHOOD。
      */
     private String findNeighborhood(String zip) {
         for (ZipCode zipCode : zipCodes) {

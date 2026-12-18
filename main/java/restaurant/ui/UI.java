@@ -230,7 +230,7 @@ public class UI {
         }
     }
 
-    // Feature 6: Restaurants by Cuisine
+    // 功能 6：按菜系查找餐厅
     public void doRestaurantsByCuisine(Scanner scanner){
         System.out.println("Enter a cuisine type: ");
         String cuisine = scanner.nextLine().trim();
@@ -240,7 +240,7 @@ public class UI {
             if (restaurantsByNeighborhood.isEmpty()) {
                 System.out.println(NO_RESTAURANTS_FOUND);
             } else {
-                // Show each neighborhood name, followed by the restaurants in that neighborhood.
+                // 先显示社区名称，再显示该社区内的餐厅。
                 for (String neighborhood : restaurantsByNeighborhood.keySet()) {
                     System.out.println(neighborhood);
                     for (RestaurantSummary restaurant : restaurantsByNeighborhood.get(neighborhood)) {

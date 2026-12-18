@@ -20,8 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GetRestaurantsByCuisineTest {
 
     // ------------------------------------------------------------------
-    // Data helpers (these only build model objects; the reader mocks are
-    // defined as anonymous classes inside each test method)
+    // 数据辅助方法（仅用于创建模型对象；读取器模拟对象在各测试方法中以匿名类定义）
     // ------------------------------------------------------------------
 
     private static Rating rating(String name, String zip, String cuisine,
@@ -38,7 +37,7 @@ class GetRestaurantsByCuisineTest {
         return new ZipCode("Manhattan", neighborhood, zip);
     }
 
-    /** Returns the restaurant names, in the same order as the given list. */
+    /** 按给定列表中的顺序返回餐厅名称。 */
     private static List<String> names(List<RestaurantSummary> restaurants) {
         List<String> names = new ArrayList<>();
         for (RestaurantSummary restaurant : restaurants) {
@@ -48,7 +47,7 @@ class GetRestaurantsByCuisineTest {
     }
 
     // ------------------------------------------------------------------
-    // Results
+    // 查询结果
     // ------------------------------------------------------------------
 
     @Test
@@ -83,7 +82,7 @@ class GetRestaurantsByCuisineTest {
         assertEquals(2, results.size());
         assertEquals(Arrays.asList("CHELSEA PIZZA"), names(results.get("Chelsea")));
         assertEquals(Arrays.asList("HARLEM PIZZA"), names(results.get("Harlem")));
-        assertEquals("BROADWAY", results.get("Harlem").get(0).street);       // from the inspection data
+        assertEquals("BROADWAY", results.get("Harlem").get(0).street);       // 来自检查数据
         assertEquals("A", results.get("Harlem").get(0).inspectionGrade);
     }
 
@@ -269,8 +268,8 @@ class GetRestaurantsByCuisineTest {
                 names(results.get(RestaurantProcessor.UNKNOWN_NEIGHBORHOOD)));
     }
 
-    // The first two rows for 10027 have no neighborhood name, so the third row is used.
-    // The only row for 10030 has no neighborhood name, so that ZIP code stays unknown.
+    // 10027 的前两行没有社区名称，因此使用第三行。
+    // 10030 仅有的一行没有社区名称，因此该邮政编码仍归为未知社区。
     @Test
     void getRestaurantsByCuisine_zipCodeRowWithoutNeighborhoodName_isIgnored() {
         RatingReader ratingReader = new RatingReader("unused.csv") {
@@ -334,7 +333,7 @@ class GetRestaurantsByCuisineTest {
     }
 
     // ------------------------------------------------------------------
-    // Invalid arguments
+    // 无效参数
     // ------------------------------------------------------------------
 
     @Test
