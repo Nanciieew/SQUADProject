@@ -20,6 +20,9 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -32,6 +35,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +49,7 @@ public class AppGUI extends JFrame {
     private static final Color INK = new Color(30, 43, 58);
     private static final Color MUTED = new Color(99, 114, 130);
     private static final Color ACCENT = new Color(36, 105, 135);
+    private static final Color DISABLED_BUTTON = new Color(190, 198, 205);
     private static final Color PAGE = new Color(246, 248, 250);
     private static final String NO_RESTAURANTS = "No restaurants found";
     private static final String INVALID_SELECTION = "Invalid selection";
@@ -343,19 +348,60 @@ public class AppGUI extends JFrame {
         constraints.insets = new Insets(7, 0, 4, 5);
 
         JButton button = new JButton(text);
+        button.setUI(new BasicButtonUI());
         button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
         button.setForeground(Color.WHITE);
         button.setBackground(ACCENT);
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(false);
         button.setFocusPainted(false);
         button.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
         button.addActionListener(event -> action.run());
         form.add(button, constraints);
 
+        List<JTextField> fields = new ArrayList<>();
         for (Component component : form.getComponents()) {
             if (component instanceof JTextField) {
-                ((JTextField) component).addActionListener(event -> button.doClick());
+                JTextField field = (JTextField) component;
+                fields.add(field);
+                field.addActionListener(event -> button.doClick());
             }
         }
+
+        DocumentListener inputListener = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                updateButtonState(button, fields);
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                updateButtonState(button, fields);
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                updateButtonState(button, fields);
+            }
+        };
+        for (JTextField field : fields) {
+            field.getDocument().addDocumentListener(inputListener);
+        }
+        updateButtonState(button, fields);
+    }
+
+    private void updateButtonState(JButton button, List<JTextField> fields) {
+        boolean ready = !fields.isEmpty();
+        for (JTextField field : fields) {
+            if (field.getText().trim().isEmpty()) {
+                ready = false;
+                break;
+            }
+        }
+        button.setEnabled(ready);
+        button.setBackground(ready ? ACCENT : DISABLED_BUTTON);
+        button.setForeground(ready ? Color.WHITE : MUTED);
     }
 
     private JTextArea createOutputArea() {
