@@ -22,6 +22,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -349,6 +350,12 @@ public class AppGUI extends JFrame {
         button.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
         button.addActionListener(event -> action.run());
         form.add(button, constraints);
+
+        for (Component component : form.getComponents()) {
+            if (component instanceof JTextField) {
+                ((JTextField) component).addActionListener(event -> button.doClick());
+            }
+        }
     }
 
     private JTextArea createOutputArea() {
