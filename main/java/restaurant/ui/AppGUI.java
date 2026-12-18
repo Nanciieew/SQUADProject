@@ -625,7 +625,9 @@ public class AppGUI extends JFrame {
             totalWidth += width;
         }
         Dimension preferredSize = table.getPreferredSize();
-        table.setPreferredSize(new Dimension(totalWidth, preferredSize.height));
+        int rowsHeight = table.getRowCount() * table.getRowHeight();
+        int tableHeight = Math.max(preferredSize.height, rowsHeight);
+        table.setPreferredSize(new Dimension(totalWidth, tableHeight));
         table.revalidate();
     }
 
