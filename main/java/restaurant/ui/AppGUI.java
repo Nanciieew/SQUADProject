@@ -1,7 +1,9 @@
 package restaurant.ui;
 
 import restaurant.common.NeighborhoodReport;
+import restaurant.common.Rating;
 import restaurant.common.RestaurantSummary;
+import restaurant.common.ZipCode;
 import restaurant.data.InspectionReader;
 import restaurant.data.RatingReader;
 import restaurant.data.ZipCodeReader;
@@ -12,17 +14,20 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
-import javax.swing.JTextArea;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -31,16 +36,22 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /** Swing interface for the six restaurant search and analysis features. */
 public class AppGUI extends JFrame {
@@ -53,15 +64,30 @@ public class AppGUI extends JFrame {
     private static final Color PAGE = new Color(246, 248, 250);
     private static final String NO_RESTAURANTS = "No restaurants found";
     private static final String INVALID_SELECTION = "Invalid selection";
+    private static final String[] RESTAURANT_COLUMNS = {
+            "Restaurant", "Street", "ZIP", "Cuisine", "Review rating", "Price level", "Inspection grade", "Score"
+    };
+    private static final String[] GROUPED_RESTAURANT_COLUMNS = {
+            "Neighborhood", "Restaurant", "Street", "ZIP", "Cuisine", "Review rating",
+            "Price level", "Inspection grade", "Score"
+    };
 
     private final RestaurantProcessor processor;
+    private final List<String> neighborhoodSuggestions;
+    private final List<String> cuisineSuggestions;
 
     public AppGUI(RestaurantProcessor processor) {
+        this(processor, readNeighborhoodSuggestions(), readCuisineSuggestions());
+    }
+
+    private AppGUI(RestaurantProcessor processor, List<String> neighborhoods, List<String> cuisines) {
         super("NYC Restaurant Finder");
         if (processor == null) {
             throw new IllegalArgumentException("Restaurant processor must not be null.");
         }
         this.processor = processor;
+        this.neighborhoodSuggestions = neighborhoods;
+        this.cuisineSuggestions = cuisines;
         buildWindow();
     }
 
@@ -128,9 +154,9 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildNeighborhoodCuisineSearch() {
-        JTextField neighborhood = new JTextField(24);
-        JTextField cuisine = new JTextField(24);
-        JTextArea output = createOutputArea();
+        JTextField neighborhood = createInputField("e.g., Central Harlem", neighborhoodSuggestions);
+        JTextField cuisine = createInputField("e.g., Pizza", cuisineSuggestions);
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
         addField(form, "Cuisine type", cuisine, 1);
@@ -140,7 +166,7 @@ public class AppGUI extends JFrame {
                         neighborhood.getText().trim(), cuisine.getText().trim());
                 showRestaurants(output, restaurants);
             } catch (IllegalArgumentException e) {
-                showResult(output, NO_RESTAURANTS);
+                showMessage(output, NO_RESTAURANTS);
             }
         });
         return createFeatureView("Search by Neighborhood and Cuisine",
@@ -148,30 +174,17 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildCuisineSearch() {
-        JTextField cuisine = new JTextField(24);
-        JTextArea output = createOutputArea();
+        JTextField cuisine = createInputField("e.g., Pizza", cuisineSuggestions);
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Cuisine type", cuisine, 0);
         addButton(form, "Search all neighborhoods", 1, () -> {
             try {
                 Map<String, List<RestaurantSummary>> grouped =
                         processor.getRestaurantsByCuisine(cuisine.getText().trim());
-                if (grouped.isEmpty()) {
-                    showResult(output, NO_RESTAURANTS);
-                    return;
-                }
-
-                StringBuilder result = new StringBuilder();
-                for (Map.Entry<String, List<RestaurantSummary>> entry : grouped.entrySet()) {
-                    result.append(entry.getKey()).append('\n');
-                    for (RestaurantSummary restaurant : entry.getValue()) {
-                        result.append("  ").append(restaurant).append('\n');
-                    }
-                    result.append('\n');
-                }
-                showResult(output, result.toString().trim());
+                showGroupedRestaurants(output, grouped);
             } catch (IllegalArgumentException e) {
-                showResult(output, NO_RESTAURANTS);
+                showMessage(output, NO_RESTAURANTS);
             }
         });
         return createFeatureView("Restaurants by Cuisine",
@@ -179,8 +192,8 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildBestByCuisine() {
-        JTextField neighborhood = new JTextField(24);
-        JTextArea output = createOutputArea();
+        JTextField neighborhood = createInputField("e.g., Central Harlem", neighborhoodSuggestions);
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
         addButton(form, "Find best restaurants", 1, () -> {
@@ -189,7 +202,7 @@ public class AppGUI extends JFrame {
                         processor.getBestRestaurantsByCuisine(neighborhood.getText().trim());
                 showRestaurants(output, restaurants);
             } catch (IllegalArgumentException e) {
-                showResult(output, NO_RESTAURANTS);
+                showMessage(output, NO_RESTAURANTS);
             }
         });
         return createFeatureView("Best Restaurants by Cuisine in Neighborhood",
@@ -197,8 +210,8 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildNeighborhoodReport() {
-        JTextField neighborhood = new JTextField(24);
-        JTextArea output = createOutputArea();
+        JTextField neighborhood = createInputField("e.g., Central Harlem", neighborhoodSuggestions);
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
         addButton(form, "Create report", 1, () -> {
@@ -206,12 +219,12 @@ public class AppGUI extends JFrame {
                 Optional<NeighborhoodReport> report =
                         processor.getNeighborhoodReport(neighborhood.getText().trim());
                 if (report.isPresent()) {
-                    showResult(output, report.get().toString());
+                    showReport(output, report.get());
                 } else {
-                    showResult(output, NO_RESTAURANTS);
+                    showMessage(output, NO_RESTAURANTS);
                 }
             } catch (IllegalArgumentException e) {
-                showResult(output, NO_RESTAURANTS);
+                showMessage(output, NO_RESTAURANTS);
             }
         });
         return createFeatureView("Neighborhood Report",
@@ -219,9 +232,9 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildPriceLevelSearch() {
-        JTextField neighborhood = new JTextField(24);
-        JTextField priceLevel = new JTextField(8);
-        JTextArea output = createOutputArea();
+        JTextField neighborhood = createInputField("e.g., Central Harlem", neighborhoodSuggestions);
+        JTextField priceLevel = createInputField("e.g., 3", Arrays.asList("1", "2", "3", "4"));
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
         addField(form, "Maximum price level (1–4)", priceLevel, 1);
@@ -240,11 +253,13 @@ public class AppGUI extends JFrame {
     }
 
     private JPanel buildTopRestaurantsSearch() {
-        JTextField neighborhood = new JTextField(24);
-        JTextField minimumRating = new JTextField(8);
-        JTextField minimumGrade = new JTextField(8);
-        JTextField maximumCount = new JTextField(8);
-        JTextArea output = createOutputArea();
+        JTextField neighborhood = createInputField("e.g., Central Harlem", neighborhoodSuggestions);
+        JTextField minimumRating = createInputField("e.g., 4.0",
+                Arrays.asList("0", "1", "2", "3", "4", "4.5", "5"));
+        JTextField minimumGrade = createInputField("e.g., B", Arrays.asList("A", "B", "C"));
+        JTextField maximumCount = createInputField("e.g., 10",
+                Arrays.asList("1", "2", "3", "5", "10", "20"));
+        JTable output = createOutputTable();
         JPanel form = createForm();
         addField(form, "Neighborhood", neighborhood, 0);
         addField(form, "Minimum rating (0–5.0)", minimumRating, 1);
@@ -266,7 +281,7 @@ public class AppGUI extends JFrame {
                 "Filter by minimum review rating and inspection grade, then limit the number shown.", form, output);
     }
 
-    private JPanel createFeatureView(String title, String description, JPanel form, JTextArea output) {
+    private JPanel createFeatureView(String title, String description, JPanel form, JTable output) {
         JPanel page = new JPanel(new BorderLayout(14, 14));
         page.setBackground(PAGE);
         page.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
@@ -296,7 +311,8 @@ public class AppGUI extends JFrame {
         resultLabel.setForeground(MUTED);
         results.add(resultLabel, BorderLayout.NORTH);
 
-        JScrollPane scrollPane = new JScrollPane(output);
+        JScrollPane scrollPane = new JScrollPane(output,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setBorder(BorderFactory.createLineBorder(new Color(222, 228, 233)));
         results.add(scrollPane, BorderLayout.CENTER);
         content.add(results, BorderLayout.CENTER);
@@ -394,7 +410,8 @@ public class AppGUI extends JFrame {
     private void updateButtonState(JButton button, List<JTextField> fields) {
         boolean ready = !fields.isEmpty();
         for (JTextField field : fields) {
-            if (field.getText().trim().isEmpty()) {
+            if (Boolean.TRUE.equals(field.getClientProperty("hintVisible"))
+                    || field.getText().trim().isEmpty()) {
                 ready = false;
                 break;
             }
@@ -404,39 +421,244 @@ public class AppGUI extends JFrame {
         button.setForeground(ready ? Color.WHITE : MUTED);
     }
 
-    private JTextArea createOutputArea() {
-        JTextArea output = new JTextArea("Your results will appear here.");
-        output.setEditable(false);
-        output.setLineWrap(true);
-        output.setWrapStyleWord(true);
-        output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        output.setForeground(INK);
-        output.setBackground(Color.WHITE);
-        output.setBorder(BorderFactory.createEmptyBorder(12, 13, 12, 13));
-        output.setCaretPosition(0);
-        return output;
+    private JTextField createInputField(String example, List<String> suggestions) {
+        JTextField field = new JTextField(24);
+        field.putClientProperty("hintText", example);
+        field.putClientProperty("hintVisible", Boolean.TRUE);
+        field.setForeground(new Color(145, 151, 158));
+        field.setText(example);
+        field.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent event) {
+                if (Boolean.TRUE.equals(field.getClientProperty("hintVisible"))) {
+                    field.putClientProperty("hintVisible", Boolean.FALSE);
+                    field.setText("");
+                    field.setForeground(INK);
+                }
+            }
+
+            @Override
+            public void focusLost(FocusEvent event) {
+                if (field.getText().trim().isEmpty()) {
+                    field.putClientProperty("hintVisible", Boolean.TRUE);
+                    field.setText(example);
+                    field.setForeground(new Color(145, 151, 158));
+                }
+            }
+        });
+        installSuggestions(field, suggestions);
+        return field;
     }
 
-    private void showRestaurants(JTextArea output, List<RestaurantSummary> restaurants) {
+    private JTable createOutputTable() {
+        JTable table = new JTable();
+        table.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+        table.setForeground(INK);
+        table.setBackground(Color.WHITE);
+        table.setGridColor(new Color(230, 234, 238));
+        table.setRowHeight(27);
+        table.setFillsViewportHeight(true);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getTableHeader().setReorderingAllowed(false);
+        setTableData(table, new String[]{"Results"}, Collections.singletonList(
+                new Object[]{"Enter search values to see results."}));
+        return table;
+    }
+
+    private void showRestaurants(JTable output, List<RestaurantSummary> restaurants) {
         if (restaurants.isEmpty()) {
-            showResult(output, NO_RESTAURANTS);
+            showMessage(output, NO_RESTAURANTS);
             return;
         }
 
-        StringBuilder result = new StringBuilder();
+        List<Object[]> rows = new ArrayList<>();
         for (RestaurantSummary restaurant : restaurants) {
-            result.append(restaurant).append('\n');
+            rows.add(restaurantRow(restaurant));
         }
-        showResult(output, result.toString().trim());
+        setTableData(output, RESTAURANT_COLUMNS, rows);
     }
 
-    private void showInvalidSelection(JTextArea output, String guidance) {
-        showResult(output, INVALID_SELECTION + "\n" + guidance);
+    private void showGroupedRestaurants(JTable output,
+            Map<String, List<RestaurantSummary>> restaurantsByNeighborhood) {
+        if (restaurantsByNeighborhood.isEmpty()) {
+            showMessage(output, NO_RESTAURANTS);
+            return;
+        }
+
+        List<Object[]> rows = new ArrayList<>();
+        for (Map.Entry<String, List<RestaurantSummary>> entry : restaurantsByNeighborhood.entrySet()) {
+            for (RestaurantSummary restaurant : entry.getValue()) {
+                Object[] restaurantRow = restaurantRow(restaurant);
+                Object[] groupedRow = new Object[restaurantRow.length + 1];
+                groupedRow[0] = entry.getKey();
+                System.arraycopy(restaurantRow, 0, groupedRow, 1, restaurantRow.length);
+                rows.add(groupedRow);
+            }
+        }
+        setTableData(output, GROUPED_RESTAURANT_COLUMNS, rows);
     }
 
-    private void showResult(JTextArea output, String text) {
-        output.setText(text);
-        output.setCaretPosition(0);
+    private Object[] restaurantRow(RestaurantSummary restaurant) {
+        return new Object[]{restaurant.restaurant, restaurant.street, restaurant.zip, restaurant.cuisine,
+                restaurant.rating, restaurant.priceLevel, restaurant.inspectionGrade, restaurant.inspectionScore};
+    }
+
+    private void showReport(JTable output, NeighborhoodReport report) {
+        List<Object[]> rows = Arrays.asList(
+                new Object[]{"Number of restaurants", report.restaurantCount},
+                new Object[]{"Average review rating", String.format("%.2f", report.averageRating)},
+                new Object[]{"Average inspection score", String.format("%.2f", report.averageInspectionScore)},
+                new Object[]{"Average price level", String.format("%.2f", report.averagePriceLevel)},
+                new Object[]{"Most common cuisine", String.join(", ", report.mostCommonCuisines)});
+        setTableData(output, new String[]{"Statistic", "Value"}, rows);
+    }
+
+    private void showInvalidSelection(JTable output, String guidance) {
+        showMessage(output, INVALID_SELECTION + ": " + guidance);
+    }
+
+    private void showMessage(JTable output, String message) {
+        setTableData(output, new String[]{"Message"}, Collections.singletonList(new Object[]{message}));
+    }
+
+    private void setTableData(JTable table, String[] columns, List<Object[]> rows) {
+        DefaultTableModel model = new DefaultTableModel(rows.toArray(new Object[0][]), columns) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        table.setModel(model);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getTableHeader().setReorderingAllowed(false);
+        for (int column = 0; column < columns.length; column++) {
+            table.getColumnModel().getColumn(column).setPreferredWidth(columnWidth(columns[column]));
+        }
+    }
+
+    private int columnWidth(String column) {
+        switch (column) {
+            case "Restaurant": return 190;
+            case "Street": return 190;
+            case "Neighborhood": return 150;
+            case "Cuisine": return 150;
+            case "Message": return 700;
+            case "Statistic": return 210;
+            case "Value": return 240;
+            case "ZIP": return 80;
+            default: return 120;
+        }
+    }
+
+    private void installSuggestions(JTextField field, List<String> choices) {
+        JPopupMenu popup = new JPopupMenu();
+        DocumentListener listener = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                refreshSuggestions(field, choices, popup);
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                refreshSuggestions(field, choices, popup);
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                refreshSuggestions(field, choices, popup);
+            }
+        };
+        field.getDocument().addDocumentListener(listener);
+    }
+
+    private void refreshSuggestions(JTextField field, List<String> choices, JPopupMenu popup) {
+        popup.setVisible(false);
+        popup.removeAll();
+        String query = field.getText().trim();
+        if (Boolean.TRUE.equals(field.getClientProperty("hintVisible"))
+                || query.isEmpty() || !field.isShowing()) {
+            return;
+        }
+
+        List<String> matches = findSuggestions(query, choices);
+        if (matches.isEmpty()) {
+            JMenuItem noMatch = new JMenuItem("No result matched.");
+            noMatch.setEnabled(false);
+            popup.add(noMatch);
+        } else {
+            for (String match : matches) {
+                JMenuItem item = new JMenuItem(match);
+                item.addActionListener(event -> {
+                    field.setText(match);
+                    field.setCaretPosition(match.length());
+                    popup.setVisible(false);
+                    field.requestFocusInWindow();
+                });
+                popup.add(item);
+            }
+        }
+        popup.show(field, 0, field.getHeight());
+    }
+
+    private List<String> findSuggestions(String query, List<String> choices) {
+        String normalizedQuery = query.toLowerCase(Locale.ROOT);
+        List<String> startsWith = new ArrayList<>();
+        List<String> contains = new ArrayList<>();
+        for (String choice : choices) {
+            String normalizedChoice = choice.toLowerCase(Locale.ROOT);
+            if (normalizedChoice.startsWith(normalizedQuery)) {
+                startsWith.add(choice);
+            } else if (normalizedChoice.contains(normalizedQuery)) {
+                contains.add(choice);
+            }
+        }
+
+        List<String> matches = new ArrayList<>(5);
+        for (String choice : startsWith) {
+            matches.add(choice);
+            if (matches.size() == 5) {
+                return matches;
+            }
+        }
+        for (String choice : contains) {
+            matches.add(choice);
+            if (matches.size() == 5) {
+                break;
+            }
+        }
+        return matches;
+    }
+
+    private static List<String> readNeighborhoodSuggestions() {
+        Path dataDirectory = findDataDirectory();
+        List<String> names = new ArrayList<>();
+        for (ZipCode zipCode : new ZipCodeReader(
+                dataDirectory.resolve("nyc-zip-codes.csv").toString()).readZipCodes()) {
+            names.add(zipCode.neighborhood);
+        }
+        return uniqueSorted(names);
+    }
+
+    private static List<String> readCuisineSuggestions() {
+        Path dataDirectory = findDataDirectory();
+        List<String> names = new ArrayList<>();
+        for (Rating rating : new RatingReader(dataDirectory.resolve("ratings.csv").toString()).readRatings()) {
+            names.add(rating.cuisine);
+        }
+        return uniqueSorted(names);
+    }
+
+    private static List<String> uniqueSorted(List<String> values) {
+        Map<String, String> unique = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String value : values) {
+            if (value != null && !value.trim().isEmpty()) {
+                String trimmed = value.trim();
+                unique.putIfAbsent(trimmed, trimmed);
+            }
+        }
+        return new ArrayList<>(unique.values());
     }
 
     private static Path findDataDirectory() {
