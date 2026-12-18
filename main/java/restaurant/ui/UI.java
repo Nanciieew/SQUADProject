@@ -32,7 +32,7 @@ public class UI {
                 System.out.println(NO_DATA_FOUND);
             }
         } catch (IllegalArgumentException e) {
-            // The processor rejects blank names; there is no data for those either.
+            // Processor 不接受空白的名称；空白名称本来也查不到数据。
             System.out.println(NO_DATA_FOUND);
         }
     }
@@ -67,7 +67,7 @@ public class UI {
         }
     }
 
-    // Feature 1: Search by Neighborhood and Cuisine
+    // 功能 1：按社区和菜系查找餐厅
     public void doRestaurantsByNeighborhoodAndCuisine(Scanner scanner){
         System.out.println("Enter a neighborhood name: ");
         String neighborhood = scanner.nextLine().trim();
@@ -84,12 +84,12 @@ public class UI {
                 }
             }
         } catch (IllegalArgumentException e) {
-            // The processor rejects blank input; there are no restaurants for that either.
+            // Processor 不接受空白的输入；空白输入本来也查不到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
 
-    // Feature 2: Best Restaurants by Cuisine in Neighborhood
+    // 功能 2：社区内各菜系评分最高的餐厅
     public void doBestRestaurantsByCuisine(Scanner scanner){
         System.out.println("Enter a neighborhood name: ");
         String neighborhood = scanner.nextLine().trim();
@@ -103,11 +103,12 @@ public class UI {
                 }
             }
         } catch (IllegalArgumentException e) {
+            // 输入为空白时 Processor 会抛出异常，这里同样显示没有找到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
 
-    // Feature 3: Neighborhood Report
+    // 功能 3：社区报告
     public void doNeighborhoodReport(Scanner scanner){
         System.out.println("Enter a neighborhood name: ");
         String neighborhood = scanner.nextLine().trim();
@@ -119,16 +120,19 @@ public class UI {
                 System.out.println(NO_RESTAURANTS_FOUND);
             }
         } catch (IllegalArgumentException e) {
+            // 输入为空白时 Processor 会抛出异常，这里同样显示没有找到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
 
-    // Feature 4: Restaurants by Price Level
+    // 功能 4：按价格档位查找餐厅
     public void doRestaurantsByPriceLevel(Scanner scanner){
         System.out.println("Enter a neighborhood name: ");
         String neighborhood = scanner.nextLine().trim();
 
-        // Keep asking until the user enters a whole number from 1 to 4.
+        // 一直询问，直到用户输入 1 到 4 之间的整数。
+        // Integer.parseInt() 遇到不是整数的输入会抛出 NumberFormatException，
+        // 这种情况和数字超出范围一样：显示 Invalid selection，然后重新询问。
         int priceLevel = 0;
         boolean validPriceLevel = false;
         while (!validPriceLevel) {
@@ -156,16 +160,18 @@ public class UI {
                 }
             }
         } catch (IllegalArgumentException e) {
+            // 输入为空白时 Processor 会抛出异常，这里同样显示没有找到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
 
-    // Feature 5: Top N Restaurants by Inspection Grade and Rating
+    // 功能 5：按检查等级和评分查找前 N 家餐厅
     public void doTopRestaurantsByGradeAndRating(Scanner scanner){
         System.out.println("Enter a neighborhood name: ");
         String neighborhood = scanner.nextLine().trim();
 
-        // Keep asking until the user enters a number from 0 to 5.
+        // 一直询问，直到用户输入 0 到 5 之间的数。
+        // Double.parseDouble() 遇到不是数字的输入会抛出 NumberFormatException，处理方式同上。
         double minimumRating = 0.0;
         boolean validRating = false;
         while (!validRating) {
@@ -183,7 +189,8 @@ public class UI {
             }
         }
 
-        // Keep asking until the user enters A, B, or C (upper or lower case).
+        // 一直询问，直到用户输入 A、B 或 C（大小写均可）。
+        // 用 equalsIgnoreCase() 比较，所以小写的 a、b、c 也会被接受。
         String minimumGrade = "";
         boolean validGrade = false;
         while (!validGrade) {
@@ -197,7 +204,7 @@ public class UI {
             }
         }
 
-        // Keep asking until the user enters a whole number greater than 0.
+        // 一直询问，直到用户输入大于 0 的整数。处理方式和价格档位相同。
         int maximumCount = 0;
         boolean validCount = false;
         while (!validCount) {
@@ -226,6 +233,7 @@ public class UI {
                 }
             }
         } catch (IllegalArgumentException e) {
+            // 输入为空白时 Processor 会抛出异常，这里同样显示没有找到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
@@ -241,6 +249,7 @@ public class UI {
                 System.out.println(NO_RESTAURANTS_FOUND);
             } else {
                 // 先显示社区名称，再显示该社区内的餐厅。
+                // Processor 返回的是 树Map，键（社区名）已经按字母顺序排好，这里直接按顺序输出。
                 for (String neighborhood : restaurantsByNeighborhood.keySet()) {
                     System.out.println(neighborhood);
                     for (RestaurantSummary restaurant : restaurantsByNeighborhood.get(neighborhood)) {
@@ -249,6 +258,7 @@ public class UI {
                 }
             }
         } catch (IllegalArgumentException e) {
+            // 输入为空白时 Processor 会抛出异常，这里同样显示没有找到餐厅。
             System.out.println(NO_RESTAURANTS_FOUND);
         }
     }
@@ -257,6 +267,7 @@ public class UI {
         System.out.println("1: Show inspection for restaurant");
         System.out.println("2: Show restaurant info");
         System.out.println("3: Get restaurants in neighborhood");
+        // 选项 4 到 9 是 Phase 2 新增的六个功能。
         System.out.println("4: Search by neighborhood and cuisine");
         System.out.println("5: Best restaurants by cuisine in neighborhood");
         System.out.println("6: Neighborhood report");
@@ -273,7 +284,7 @@ public class UI {
             showMenu();
             System.out.println("Hello! Please select an option: ");
             if (!scanner.hasNextLine()){
-                break; // input was closed, so there is nothing left to read
+                break; // 输入已经结束，没有内容可读了
             }
             String option = scanner.nextLine().trim();
             if (option.equals("1")){

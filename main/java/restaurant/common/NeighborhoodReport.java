@@ -2,13 +2,14 @@ package restaurant.common;
 
 import java.util.List;
 
-/** What the UI receives for the neighborhood report: statistics about the restaurants in one neighborhood. */
+// 社区报告的数据：一个社区内餐厅的统计结果，由 Processor 生成，交给 UI 显示。
+// 字段都是 public final：对象创建后内容不能再修改，UI 只能读取。写法和 RestaurantSummary 一致。
 public class NeighborhoodReport {
-    public final int restaurantCount;
-    public final double averageRating;
-    public final double averageInspectionScore;
-    public final double averagePriceLevel;
-    public final List<String> mostCommonCuisines; // more than one cuisine if there is a tie
+    public final int restaurantCount;             // 餐厅数
+    public final double averageRating;            // 平均评分
+    public final double averageInspectionScore;   // 平均检查分数
+    public final double averagePriceLevel;        // 平均价格档位
+    public final List<String> mostCommonCuisines; // 最常见的菜系；并列最多时有多个，所以用 List
 
     public NeighborhoodReport(int restaurantCount, double averageRating,
                               double averageInspectionScore, double averagePriceLevel,
@@ -20,6 +21,7 @@ public class NeighborhoodReport {
         this.mostCommonCuisines = mostCommonCuisines;
     }
 
+    // 生成五行文字的报告，平均值保留两位小数。
     @Override
     public String toString() {
         return "Number of restaurants: " + restaurantCount

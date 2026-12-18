@@ -18,7 +18,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class Phase2GetRestaurantsByPriceLevelTest {
 
-    // 辅助方法：只用来创建测试数据。三个 Reader 的 mock 在每个测试方法里用匿名类定义。
+    // 关于 mock（模拟对象）：
+    // RestaurantProcessor 依赖数据层的三个 Reader：RatingReader、InspectionReader、ZipCodeReader。
+    // 真正的 Reader 会去读 CSV 文件。测试里不读文件，而是用 mock 代替它们：
+    // 每个 mock 是 Reader 的匿名子类，重写了读数据的方法
+    // （readRatings()、readInspections()、readZipCodes()），直接返回测试里写好的几条数据。
+    // 这样做有两个好处：
+    //   1. 数据完全由测试控制，不受 CSV 文件内容的影响，所以预期结果是确定的；
+    //   2. 只测 Processor 自己的逻辑，不会因为 Reader 或文件出问题而失败。
+    // 构造方法里的 "unused.csv" 只是占位：Reader 的构造方法只保存文件名，
+    // 而读文件的方法已经被重写，所以这个文件永远不会被打开。
+    // 三个 mock 都在每个测试方法内部定义，每个测试用自己的数据，互不影响。
+    // 第一个测试里对每一步都加了注释，后面的测试结构相同。
+
+    // 下面是辅助方法，只用来创建测试数据。
 
     // 创建一条评分数据：餐厅名、邮政编码、菜系、评分、价格档位
     private static Rating rating(String name, String zip, String cuisine,
@@ -52,6 +65,7 @@ class Phase2GetRestaurantsByPriceLevelTest {
     // CHELSEA CHEAP 的价格符合条件，但它在另一个社区。
     @Test
     void getRestaurantsByPriceLevel_returnsRestaurantsAtOrBelowPriceLevel() {
+        // mock 1：代替 RatingReader。不读 ratings.csv，直接返回下面的评分数据。
         RatingReader ratingReader = new RatingReader("unused.csv") {
             @Override
             public List<Rating> readRatings() {
@@ -63,12 +77,14 @@ class Phase2GetRestaurantsByPriceLevelTest {
                         rating("CHELSEA CHEAP", "10001", "Pizza", "4.0", "1"));
             }
         };
+        // mock 2：代替 InspectionReader。不读 inspections.csv，直接返回下面的检查数据。
         InspectionReader inspectionReader = new InspectionReader("unused.csv") {
             @Override
             public List<Inspection> readInspections() {
                 return Collections.emptyList();
             }
         };
+        // mock 3：代替 ZipCodeReader。不读 nyc-zip-codes.csv，直接返回下面的邮政编码数据。
         ZipCodeReader zipCodeReader = new ZipCodeReader("unused.csv") {
             @Override
             public List<ZipCode> readZipCodes() {
@@ -77,10 +93,13 @@ class Phase2GetRestaurantsByPriceLevelTest {
                         zip("Chelsea", "10001"));
             }
         };
+        // 把三个 mock 交给 Processor。Processor 在构造方法里调用它们的读数据方法，拿到的就是上面的数据。
         RestaurantProcessor p = new RestaurantProcessor(ratingReader, inspectionReader, zipCodeReader);
 
+        // 调用被测方法。
         List<RestaurantSummary> results = p.getRestaurantsByPriceLevel("Harlem", 2);
 
+        // 检查结果是否和预期一致。
         assertEquals(Arrays.asList("MODERATE", "CHEAP"), names(results));
     }
 
