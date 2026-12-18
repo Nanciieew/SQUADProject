@@ -554,6 +554,9 @@ public class AppGUI extends JFrame {
 
     private void installSuggestions(JTextField field, List<String> choices) {
         JPopupMenu popup = new JPopupMenu();
+        popup.setFocusable(false);
+        popup.setRequestFocusEnabled(false);
+        popup.setLightWeightPopupEnabled(true);
         DocumentListener listener = new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
